@@ -8,6 +8,8 @@
 //   patch.js  writes make.fun's patch straight into a byte buffer.
 // main.ts hands solveCase the raw bytes of cases.json (json-raw.js finds each text), so no text is ever decoded.
 
+import { readFileSync, writeFileSync } from 'node:fs';
+import { caseSpans } from './json-raw.js';
 import { tokenize } from './lines.js';
 import { editRuns } from './myers.js';
 import { writePatch, Out } from './patch.js';
@@ -19,6 +21,22 @@ export { Out };
 export function solveCase(buf, span, out) {
   const t = tokenize(buf, span.oldStart, span.oldEnd, span.newStart, span.newEnd);
   writePatch(t, editRuns(t), out);
+}
+
+/** answers.json for a whole cases.json in plain JavaScript: main.ts's fallback when WebAssembly is not available. */
+export function answerFileJs(inPath, outPath) {
+  const buf = readFileSync(inPath);
+  const out = new Out(buf.length + (1 << 20));
+  out.byte(91);
+  const spans = caseSpans(buf);
+  for (let i = 0; i < spans.length; i++) {
+    if (i > 0) out.byte(44);
+    out.byte(34);
+    solveCase(buf, spans[i], out);
+    out.byte(34);
+  }
+  out.byte(93);
+  writeFileSync(outPath, out.buf.subarray(0, out.pos));
 }
 
 /** makefun-diff 1.0.0's answer for one case's input. */
